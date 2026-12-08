@@ -1,0 +1,70 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit review config. Advisory only: CI (ruff, pytest, regression gate) stays the required check.
+language: "en-US"
+reviews:
+  profile: "assertive"
+  request_changes_workflow: false
+  high_level_summary: true
+  auto_review:
+    enabled: true
+    drafts: false
+  path_filters:
+    - "!**/package-lock.json"
+    - "!**/*.lock"
+    - "!**/dist/**"
+    - "!**/*.tsbuildinfo"
+    - "!dashboard/vite.config.js"
+    - "!dashboard/vite.config.d.ts"
+    - "!shots/**"
+    - "!baselines/**"
+    - "!fixtures/regression_corpus.json"
+  path_instructions:
+    - path: "server/agentproof_server/eval_engine/**"
+      instructions: |
+        This is the statistical core: verdicts carry a p-value and effect size against a
+        pinned baseline. Flag any change that:
+        - reports a pass/fail or "moved" verdict when the sample cannot support it (the
+          engine must refuse to answer, not guess);
+        - treats unevaluated or unexercised metrics as passing;
+        - changes pairing, baseline, or regression math without a matching test;
+        - adds nondeterminism (unseeded randomness, dict/set ordering in outputs).
+        llm_judge.py is a soft metric: it must stay labeled as such and never override
+        deterministic results.
+    - path: "server/agentproof_server/api/**"
+      instructions: |
+        FastAPI endpoints: inputs validated by Pydantic v2 models, structured error
+        responses, no raw SQL that bypasses server/agentproof_server/db. Never log
+        secrets, API keys, or full trace payloads that may contain user data.
+    - path: "server/agentproof_server/db/**"
+      instructions: |
+        Schema changes need an Alembic migration. Check for N+1 queries and missing indexes
+        on columns used in filters.
+    - path: "sdk/agentproof/**"
+      instructions: |
+        Public SDK used inside customers' agents. Keep the public API backward compatible,
+        fully type-hinted, and dependency-light. Instrumentation must never raise into the
+        host agent: failures degrade to a no-op with a warning.
+    - path: "**/tests/**"
+      instructions: |
+        pytest. Check edge and boundary cases (empty samples, n=1, ties, zero variance),
+        not just the happy path. Flag tests that mock out the logic under test.
+    - path: "dashboard/src/**"
+      instructions: |
+        React + Vite + TypeScript. The dashboard must never display a number the server
+        did not measure: no client-side invented defaults, no "0" for missing data.
+        Check hook dependency arrays, effect cleanup, and accessible labels on controls.
+    - path: ".github/workflows/**"
+      instructions: |
+        Pin third-party actions to a SHA or major version, keep token permissions minimal,
+        and never echo secrets.
+    - path: "action.yml"
+      instructions: |
+        Published GitHub Action. Inputs/outputs are a public contract; flag breaking changes.
+  tools:
+    ruff:
+      enabled: true
+      config_file: "pyproject.toml"
+    gitleaks:
+      enabled: true
+chat:
+  auto_reply: true
