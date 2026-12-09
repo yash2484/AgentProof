@@ -22,9 +22,15 @@ reviews:
     - path: "server/agentproof_server/eval_engine/**"
       instructions: |
         This is the statistical core: verdicts carry a p-value and effect size against a
-        pinned baseline. Flag any change that:
-        - reports a pass/fail or "moved" verdict when the sample cannot support it (the
-          engine must refuse to answer, not guess);
+        pinned baseline. regression.py has three documented verdict paths, each named in
+        `method`: a paired t-test when samples are large enough; an absolute-drop "floor"
+        verdict when samples are below min_sample_size or have zero variance (this
+        fallback is intended); and "unmeasurable" when scenarios lost their judge, which
+        is neither a pass nor a regression. Flag any change that:
+        - reports a t-test result or significance claim on a sample too small for it,
+          instead of taking the floor path;
+        - returns a verdict when judges failed, instead of "unmeasurable";
+        - lets `method` stop naming which path produced the verdict;
         - treats unevaluated or unexercised metrics as passing;
         - changes pairing, baseline, or regression math without a matching test;
         - adds nondeterminism (unseeded randomness, dict/set ordering in outputs).
